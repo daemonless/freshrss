@@ -1,0 +1,18 @@
+# dbuild configuration file
+# Place in .daemonless/config.yaml or .dbuild.yaml (higher priority)
+#
+# Full reference: https://github.com/daemonless/dbuild
+
+build:
+  variants:
+    - tag: latest
+      containerfile: Containerfile
+
+cit:
+  mode: screenshot
+  port: 8080
+  health: /
+  ready: "FreshRSS is ready"
+  wait: 60
+  screenshot_wait: 3
+  edge_threshold: 0.002
