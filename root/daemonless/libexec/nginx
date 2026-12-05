@@ -1,0 +1,6 @@
+#!/bin/sh
+# nginx rcd unit
+
+echo "[freshrss] FreshRSS is ready"
+
+exec /usr/local/sbin/nginx -g "daemon off;"

@@ -1,0 +1,86 @@
+name: freshrss
+
+x-daemonless:
+  title: "FreshRSS"
+  icon: ":material-rss:"
+  category: "Productivity & Docs"
+  description: "A self-hosted RSS and Atom feed aggregator with Google Reader and Fever API support."
+  upstream_url: "https://github.com/FreshRSS/FreshRSS"
+  web_url: "https://freshrss.org/"
+  upstream_binary: true
+  user: "bsd"
+  mlock: false
+  appjail: true
+  community: "Discord:https://discord.gg/Kb9tkhecZT"
+
+  docs:
+    env:
+      PUID: "User ID for the application process"
+      PGID: "Group ID for the application process"
+      TZ: "Timezone for the container and PHP date.timezone"
+      ACTUALIZE_INTERVAL:
+        desc: "Background feed refresh interval in seconds (default 1200 / 20 minutes; set to 0 to disable)"
+        level: options
+        optional: true
+      TRUSTED_PROXY:
+        desc: "Space-separated trusted reverse proxy IPs or CIDRs for X-Forwarded-* headers"
+        level: options
+        optional: true
+      FRESHRSS_INSTALL:
+        desc: "Optional arguments passed to cli/do-install.php for headless first-time setup"
+        level: advanced
+        optional: true
+      FRESHRSS_USER:
+        desc: "Optional arguments passed to cli/create-user.php for headless user creation"
+        level: advanced
+        optional: true
+    volumes:
+      /config: "Persistent FreshRSS data, SQLite database, extensions, sessions, and nginx config"
+    ports:
+      8080: "Web UI and RSS APIs"
+
+  notes: |
+    ## First start
+
+    Open the web UI on port `8080` to complete the FreshRSS setup wizard.
+    SQLite is ready out of the box with no external database required, or you
+    can point the wizard at an existing PostgreSQL or MariaDB server.
+
+    ## Automatic feed updates
+
+    A lightweight background service runs `app/actualize_script.php` every
+    20 minutes (`ACTUALIZE_INTERVAL=1200`) once FreshRSS is configured. Set
+    `ACTUALIZE_INTERVAL=0` to disable automatic refreshes.
+
+    ## Mobile and desktop clients
+
+    Nginx is configured with `PATH_INFO` support so the Google Reader API
+    (`/api/greader.php`) and Fever API (`/api/fever.php`) work out of the box.
+
+    ## Extensions
+
+    Drop third-party extensions into `/config/extensions` and enable them from
+    the FreshRSS web UI.
+
+    ## Reverse proxy
+
+    When serving FreshRSS behind a reverse proxy, set `TRUSTED_PROXY` to your
+    proxy IP or CIDR (for example `10.0.0.0/8 192.168.0.0/16`) so FreshRSS
+    honors `X-Forwarded-*` headers.
+
+services:
+  freshrss:
+    image: ghcr.io/daemonless/freshrss:latest
+    container_name: freshrss
+    restart: unless-stopped
+
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+
+    volumes:
+      - /path/to/containers/freshrss:/config
+
+    ports:
+      - "8080:8080"

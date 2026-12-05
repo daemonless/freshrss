@@ -1,0 +1,36 @@
+#!/bin/sh
+# Periodic FreshRSS feed actualizer rcd unit
+
+INTERVAL=${ACTUALIZE_INTERVAL:-1200}
+CONFIG_FILE="${DATA_PATH:-/config/data}/config.php"
+
+case "$INTERVAL" in
+    "")
+        INTERVAL=0
+        ;;
+    *[!0-9]*)
+        echo "[freshrss] Invalid ACTUALIZE_INTERVAL '${INTERVAL}', defaulting to 1200s" >&2
+        INTERVAL=1200
+        ;;
+    *)
+        INTERVAL=$((INTERVAL + 0))
+        ;;
+esac
+
+if [ "$INTERVAL" -le 0 ]; then
+    echo "[freshrss] Automatic feed refresh disabled (ACTUALIZE_INTERVAL=${INTERVAL})"
+    while :; do
+        sleep 86400 &
+        wait $!
+    done
+fi
+
+echo "[freshrss] Automatic feed refresh enabled every ${INTERVAL}s"
+
+while :; do
+    sleep "$INTERVAL" &
+    wait $!
+    if [ -f "$CONFIG_FILE" ]; then
+        dsu bsd /usr/local/bin/php -f /app/freshrss/app/actualize_script.php >/dev/null || true
+    fi
+done

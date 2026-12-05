@@ -1,0 +1,101 @@
+#!/bin/sh
+# Initialize FreshRSS
+
+PUID=${PUID:-1000}
+PGID=${PGID:-1000}
+TZ=${TZ:-UTC}
+
+APP_DIR=/app/freshrss
+
+echo "-------------------------------------"
+echo "UID/GID: $PUID/$PGID"
+echo "-------------------------------------"
+
+# Configure PHP timezone, upload limits, sessions, and harden defaults
+mkdir -p /usr/local/etc/php
+cat > /usr/local/etc/php/99-freshrss.ini << EOF
+date.timezone = ${TZ}
+expose_php = Off
+upload_max_filesize = 32M
+post_max_size = 32M
+session.upload_progress.enabled = Off
+session.save_path = /config/sessions
+EOF
+
+# Create persistent config and runtime directories
+mkdir -p \
+    /config/data \
+    /config/extensions \
+    /config/sessions \
+    /config/log/nginx \
+    /config/nginx \
+    /var/log/nginx \
+    /var/run
+
+# Symlink /app/freshrss/data -> /config/data
+if [ -e "$APP_DIR/data" ] && [ ! -L "$APP_DIR/data" ]; then
+    # Preserve bundled default files on first run (such as index.html)
+    cp -rn "$APP_DIR/data/." /config/data/ 2>/dev/null || true
+    rm -rf "$APP_DIR/data"
+fi
+if [ ! -L "$APP_DIR/data" ]; then
+    ln -sf /config/data "$APP_DIR/data"
+fi
+
+# Symlink /app/freshrss/extensions -> /config/extensions
+if [ -e "$APP_DIR/extensions" ] && [ ! -L "$APP_DIR/extensions" ]; then
+    cp -rn "$APP_DIR/extensions/." /config/extensions/ 2>/dev/null || true
+    rm -rf "$APP_DIR/extensions"
+fi
+if [ ! -L "$APP_DIR/extensions" ]; then
+    ln -sf /config/extensions "$APP_DIR/extensions"
+fi
+
+# Copy default nginx configs on first run
+if [ ! -f /config/nginx/site.conf ]; then
+    cp /defaults/site.conf /config/nginx/site.conf
+fi
+if [ ! -f /config/nginx/nginx.conf ]; then
+    cp /defaults/nginx.conf /config/nginx/nginx.conf
+fi
+ln -sf /config/nginx/nginx.conf /usr/local/etc/nginx/nginx.conf
+
+touch /config/log/nginx/access.log /config/log/nginx/error.log
+
+# Ensure ownership & permissions before running CLI preparation
+if [ "$(id -u)" -eq 0 ]; then
+    chown -R bsd:bsd /config
+fi
+
+# Prepare FreshRSS data subdirectories
+dsu bsd /usr/local/bin/php -f "$APP_DIR/cli/prepare.php" >/dev/null
+
+# Optional headless first-time installation
+if [ -n "${FRESHRSS_INSTALL:-}" ]; then
+    set -f
+    # shellcheck disable=SC2086
+    dsu bsd /usr/local/bin/php -f "$APP_DIR/cli/do-install.php" -- ${FRESHRSS_INSTALL}
+    rc=$?
+    set +f
+    if [ "$rc" -eq 3 ]; then
+        echo "[freshrss] Already installed; skipping FRESHRSS_INSTALL"
+    elif [ "$rc" -ne 0 ]; then
+        echo "[freshrss] WARNING: FRESHRSS_INSTALL failed (exit $rc)" >&2
+    fi
+fi
+
+# Optional headless user creation
+if [ -n "${FRESHRSS_USER:-}" ]; then
+    set -f
+    # shellcheck disable=SC2086
+    dsu bsd /usr/local/bin/php -f "$APP_DIR/cli/create-user.php" -- ${FRESHRSS_USER}
+    rc=$?
+    set +f
+    if [ "$rc" -eq 3 ]; then
+        echo "[freshrss] User already exists; skipping FRESHRSS_USER"
+    elif [ "$rc" -ne 0 ]; then
+        echo "[freshrss] WARNING: FRESHRSS_USER failed (exit $rc)" >&2
+    fi
+fi
+
+echo "[freshrss] Initialization complete"
