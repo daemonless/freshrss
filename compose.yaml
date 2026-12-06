@@ -13,17 +13,47 @@ x-daemonless:
   appjail: true
   community: "Discord:https://discord.gg/Kb9tkhecZT"
 
+  networking:
+    freshrss: default
+    "*": private
+
+  choices:
+    database:
+      kind: database
+      offers: [sqlite, postgres, mariadb, external]
+      default: sqlite
+      env:
+        type: FRESHRSS_DB_TYPE
+        host: FRESHRSS_DB_HOST
+        user: FRESHRSS_DB_USER
+        password: FRESHRSS_DB_PASS
+        name: FRESHRSS_DB_NAME
+      types:
+        postgres: pgsql
+        mariadb: mysql
+
   docs:
     env:
       PUID: "User ID for the application process"
       PGID: "Group ID for the application process"
       TZ: "Timezone for the container and PHP date.timezone"
+      FRESHRSS_DB_TYPE: "sqlite, pgsql or mysql; set by the Database choice"
+      FRESHRSS_DB_HOST: "Database host, optionally host:port (Database choice)"
+      FRESHRSS_DB_USER: "Database user (Database choice)"
+      FRESHRSS_DB_PASS:
+        desc: "Database password (Database choice)"
+        type: secret
+      FRESHRSS_DB_NAME: "Database name (Database choice)"
       ACTUALIZE_INTERVAL:
         desc: "Background feed refresh interval in seconds (default 1200 / 20 minutes; set to 0 to disable)"
         level: options
         optional: true
       TRUSTED_PROXY:
         desc: "Space-separated trusted reverse proxy IPs or CIDRs for X-Forwarded-* headers"
+        level: options
+        optional: true
+      FRESHRSS_DEFAULT_FEED:
+        desc: "Feed URL seeded in /config/data/opml.xml on first start (default https://bsdfeed.seuros.net/atom.xml; set empty to disable)"
         level: options
         optional: true
       FRESHRSS_INSTALL:
@@ -45,6 +75,9 @@ x-daemonless:
     Open the web UI on port `8080` to complete the FreshRSS setup wizard.
     SQLite is ready out of the box with no external database required, or you
     can point the wizard at an existing PostgreSQL or MariaDB server.
+    On first start, FreshRSS seeds `/config/data/opml.xml` with Planet BSD
+    (`https://bsdfeed.seuros.net/atom.xml`). Set `FRESHRSS_DEFAULT_FEED` to
+    another feed URL or empty (`""`) to disable seeding.
 
     ## Automatic feed updates
 
@@ -78,6 +111,11 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=UTC
+      - FRESHRSS_DB_TYPE=${FRESHRSS_DB_TYPE:-}
+      - FRESHRSS_DB_HOST=${FRESHRSS_DB_HOST:-}
+      - FRESHRSS_DB_USER=${FRESHRSS_DB_USER:-}
+      - FRESHRSS_DB_PASS=${FRESHRSS_DB_PASS:-}
+      - FRESHRSS_DB_NAME=${FRESHRSS_DB_NAME:-}
 
     volumes:
       - /path/to/containers/freshrss:/config
