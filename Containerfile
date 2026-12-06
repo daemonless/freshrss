@@ -62,6 +62,9 @@ RUN --mount=type=secret,id=github_token \
     rm -rf /tmp/freshrss.tar.gz /app/freshrss/tests /app/freshrss/Docker /app/freshrss/docs /app/freshrss/.github /app/freshrss/.devcontainer && \
     sed -i '' -E "s|^.*'disable_update'.*|	'disable_update' => true,|" /app/freshrss/config.default.php && \
     grep -q "'disable_update' => true" /app/freshrss/config.default.php && \
+    awk '/Minz_Session::init\('\''FreshRSS'\''\);/ { print; print "if (empty($_SESSION[\x27db_type\x27]) && ($envDbType = getenv(\x27FRESHRSS_DB_TYPE\x27)) !== false && $envDbType !== \x27\x27) {"; print "\tMinz_Session::_params([\x27db_type\x27 => $envDbType, \x27db_host\x27 => getenv(\x27FRESHRSS_DB_HOST\x27) ?: \x27\x27, \x27db_user\x27 => getenv(\x27FRESHRSS_DB_USER\x27) ?: \x27\x27, \x27db_password\x27 => getenv(\x27FRESHRSS_DB_PASS\x27) ?: \x27\x27, \x27db_base\x27 => getenv(\x27FRESHRSS_DB_NAME\x27) ?: \x27\x27]);"; print "}"; next } { print }' /app/freshrss/app/install.php > /app/freshrss/app/install.php.tmp && \
+    mv /app/freshrss/app/install.php.tmp /app/freshrss/app/install.php && \
+    grep -q "FRESHRSS_DB_TYPE" /app/freshrss/app/install.php && \
     test -f /app/freshrss/p/i/index.php || { echo "ERROR: FreshRSS extraction incomplete (missing p/i/index.php)" >&2; exit 1; } && \
     echo "${APP_VER}" > /app/version && \
     mkdir -p /config && \

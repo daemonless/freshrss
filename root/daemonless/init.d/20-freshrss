@@ -62,6 +62,22 @@ ln -sf /config/nginx/nginx.conf /usr/local/etc/nginx/nginx.conf
 
 touch /config/log/nginx/access.log /config/log/nginx/error.log
 
+# Seed default OPML feed on first start unless disabled or already present
+DEFAULT_FEED="${FRESHRSS_DEFAULT_FEED-https://bsdfeed.seuros.net/atom.xml}"
+if [ ! -f /config/data/applied_migrations.txt ] && [ ! -f /config/data/opml.xml ] && [ -n "$DEFAULT_FEED" ]; then
+    cat > /config/data/opml.xml << EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+	<head>
+		<title>FreshRSS default OPML</title>
+	</head>
+	<body>
+		<outline text="Planet BSD" type="rss" xmlUrl="${DEFAULT_FEED}"/>
+	</body>
+</opml>
+EOF
+fi
+
 # Ensure ownership & permissions before running CLI preparation
 if [ "$(id -u)" -eq 0 ]; then
     chown -R bsd:bsd /config
@@ -74,9 +90,15 @@ dsu bsd /usr/local/bin/php -f "$APP_DIR/cli/prepare.php" >/dev/null
 if [ -n "${FRESHRSS_INSTALL:-}" ]; then
     set -f
     # shellcheck disable=SC2086
-    dsu bsd /usr/local/bin/php -f "$APP_DIR/cli/do-install.php" -- ${FRESHRSS_INSTALL}
-    rc=$?
+    set -- ${FRESHRSS_INSTALL}
     set +f
+    case " ${FRESHRSS_INSTALL} " in *" --db-type "*) ;; *) [ -n "${FRESHRSS_DB_TYPE:-}" ] && set -- "$@" --db-type "${FRESHRSS_DB_TYPE}" ;; esac
+    case " ${FRESHRSS_INSTALL} " in *" --db-host "*) ;; *) [ -n "${FRESHRSS_DB_HOST:-}" ] && set -- "$@" --db-host "${FRESHRSS_DB_HOST}" ;; esac
+    case " ${FRESHRSS_INSTALL} " in *" --db-user "*) ;; *) [ -n "${FRESHRSS_DB_USER:-}" ] && set -- "$@" --db-user "${FRESHRSS_DB_USER}" ;; esac
+    case " ${FRESHRSS_INSTALL} " in *" --db-password "*) ;; *) [ -n "${FRESHRSS_DB_PASS:-}" ] && set -- "$@" --db-password "${FRESHRSS_DB_PASS}" ;; esac
+    case " ${FRESHRSS_INSTALL} " in *" --db-base "*) ;; *) [ -n "${FRESHRSS_DB_NAME:-}" ] && set -- "$@" --db-base "${FRESHRSS_DB_NAME}" ;; esac
+    dsu bsd /usr/local/bin/php -f "$APP_DIR/cli/do-install.php" -- "$@"
+    rc=$?
     if [ "$rc" -eq 3 ]; then
         echo "[freshrss] Already installed; skipping FRESHRSS_INSTALL"
     elif [ "$rc" -ne 0 ]; then
