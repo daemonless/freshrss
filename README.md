@@ -23,6 +23,9 @@ A self-hosted RSS and Atom feed aggregator with Google Reader and Fever API supp
 Open the web UI on port `8080` to complete the FreshRSS setup wizard.
 SQLite is ready out of the box with no external database required, or you
 can point the wizard at an existing PostgreSQL or MariaDB server.
+On first start, FreshRSS seeds `/config/data/opml.xml` with Planet BSD
+(`https://bsdfeed.seuros.net/atom.xml`). Set `FRESHRSS_DEFAULT_FEED` to
+another feed URL or empty (`""`) to disable seeding.
 
 ## Automatic feed updates
 
@@ -54,30 +57,206 @@ Before deploying, ensure your host environment is ready. See the [Quick Start Gu
 
 ### Podman Compose
 
-```yaml
+**Database.** Where the app keeps its data. The default needs nothing else running.
+
+#### SQLite (default)
+
+A file in the app's config folder. Right for one person, nothing extra to run.
+
+Save as `compose.yaml`:
+
+```yaml { data-zip-bundle="freshrss-podman" data-zip-filename="compose.yaml" }
+name: freshrss
+
 services:
   freshrss:
-    image: "ghcr.io/daemonless/freshrss:latest"
+    image: ghcr.io/daemonless/freshrss:latest
     container_name: freshrss
+    restart: unless-stopped
+
     environment:
-      - PUID=1000  # User ID for the application process
-      - PGID=1000  # Group ID for the application process
-      - TZ=UTC  # Timezone for the container and PHP date.timezone
-      # - ACTUALIZE_INTERVAL=  # Background feed refresh interval in seconds (default 1200 / 20 minutes; set to 0 to disable)
-      # - TRUSTED_PROXY=  # Space-separated trusted reverse proxy IPs or CIDRs for X-Forwarded-* headers
-      # - FRESHRSS_INSTALL=  # Optional arguments passed to cli/do-install.php for headless first-time setup
-      # - FRESHRSS_USER=  # Optional arguments passed to cli/create-user.php for headless user creation
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - FRESHRSS_DB_TYPE=${FRESHRSS_DB_TYPE:-}
+      - FRESHRSS_DB_HOST=${FRESHRSS_DB_HOST:-}
+      - FRESHRSS_DB_USER=${FRESHRSS_DB_USER:-}
+      - FRESHRSS_DB_PASS=${FRESHRSS_DB_PASS:-}
+      - FRESHRSS_DB_NAME=${FRESHRSS_DB_NAME:-}
+
     volumes:
-      - "/containers/freshrss:/config"
+      - /path/to/containers/freshrss:/config
+
     ports:
       - "8080:8080"
-    # always (not unless-stopped) so FreeBSD's podman rc.d auto-starts it at boot
-    restart: always
 ```
 
-Save as `compose.yaml`, then run `podman-compose up -d`.
+Then run `podman-compose up -d`.
+
+#### PostgreSQL
+
+One more container, its data in its own folder. For a household, or an app that wants it.
+
+**1.** Save as `.env` and fill in what is empty:
+
+```env { data-zip-bundle="freshrss-podman-database-postgres" data-zip-filename=".env" }
+# Database: PostgreSQL
+FRESHRSS_DB_TYPE=pgsql
+FRESHRSS_DB_HOST=postgres
+FRESHRSS_DB_USER=freshrss
+FRESHRSS_DB_PASS=  # set one
+FRESHRSS_DB_NAME=freshrss
+DATABASE_LOCATION=/containers/freshrss/postgres
+```
+
+**2.** Save as `compose.yaml`:
+
+```yaml { data-zip-bundle="freshrss-podman-database-postgres" data-zip-filename="compose.yaml" }
+name: freshrss
+
+services:
+  freshrss:
+    depends_on: [postgres]
+    image: ghcr.io/daemonless/freshrss:latest
+    container_name: freshrss
+    restart: unless-stopped
+
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - FRESHRSS_DB_TYPE=${FRESHRSS_DB_TYPE:-}
+      - FRESHRSS_DB_HOST=${FRESHRSS_DB_HOST:-}
+      - FRESHRSS_DB_USER=${FRESHRSS_DB_USER:-}
+      - FRESHRSS_DB_PASS=${FRESHRSS_DB_PASS:-}
+      - FRESHRSS_DB_NAME=${FRESHRSS_DB_NAME:-}
+
+    volumes:
+      - /path/to/containers/freshrss:/config
+
+    ports:
+      - "8080:8080"
+  postgres:
+    image: ghcr.io/daemonless/postgres:17
+    restart: always
+    annotations:
+      org.freebsd.jail.allow.sysvipc: "true"
+    environment:
+      - POSTGRES_USER=${FRESHRSS_DB_USER}
+      - POSTGRES_PASSWORD=${FRESHRSS_DB_PASS}
+      - POSTGRES_DB=${FRESHRSS_DB_NAME}
+    volumes:
+      - "${DATABASE_LOCATION}:/var/lib/postgresql/data"
+```
+
+Then run `podman-compose up -d`.
+
+#### MariaDB
+
+One more container, its data in its own folder. If you already know MariaDB, or the app prefers it.
+
+**1.** Save as `.env` and fill in what is empty:
+
+```env { data-zip-bundle="freshrss-podman-database-mariadb" data-zip-filename=".env" }
+# Database: MariaDB
+FRESHRSS_DB_TYPE=mysql
+FRESHRSS_DB_HOST=mariadb
+FRESHRSS_DB_USER=freshrss
+FRESHRSS_DB_PASS=  # set one
+FRESHRSS_DB_NAME=freshrss
+DATABASE_LOCATION=/containers/freshrss/mariadb
+```
+
+**2.** Save as `compose.yaml`:
+
+```yaml { data-zip-bundle="freshrss-podman-database-mariadb" data-zip-filename="compose.yaml" }
+name: freshrss
+
+services:
+  freshrss:
+    depends_on: [mariadb]
+    image: ghcr.io/daemonless/freshrss:latest
+    container_name: freshrss
+    restart: unless-stopped
+
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - FRESHRSS_DB_TYPE=${FRESHRSS_DB_TYPE:-}
+      - FRESHRSS_DB_HOST=${FRESHRSS_DB_HOST:-}
+      - FRESHRSS_DB_USER=${FRESHRSS_DB_USER:-}
+      - FRESHRSS_DB_PASS=${FRESHRSS_DB_PASS:-}
+      - FRESHRSS_DB_NAME=${FRESHRSS_DB_NAME:-}
+
+    volumes:
+      - /path/to/containers/freshrss:/config
+
+    ports:
+      - "8080:8080"
+  mariadb:
+    image: ghcr.io/daemonless/mariadb:11.4
+    restart: always
+    environment:
+      - MYSQL_USER=${FRESHRSS_DB_USER}
+      - MYSQL_PASSWORD=${FRESHRSS_DB_PASS}
+      - MYSQL_DATABASE=${FRESHRSS_DB_NAME}
+      - MYSQL_ROOT_PASSWORD=${FRESHRSS_DB_PASS}
+    volumes:
+      - "${DATABASE_LOCATION}:/config"
+```
+
+Then run `podman-compose up -d`.
+
+#### Your own
+
+A database you already run, here or on another machine. Nothing extra runs; you give the address and the account.
+
+**1.** Save as `.env` and fill in Kind, Host, User, Password, Database:
+
+```env { data-zip-bundle="freshrss-podman-database-external" data-zip-filename=".env" }
+# Database: Your own
+FRESHRSS_DB_TYPE=  # Kind: pgsql | mysql
+FRESHRSS_DB_HOST=  # Host
+FRESHRSS_DB_USER=  # User
+FRESHRSS_DB_PASS=  # Password
+FRESHRSS_DB_NAME=  # Database
+```
+
+**2.** Save as `compose.yaml`:
+
+```yaml { data-zip-bundle="freshrss-podman-database-external" data-zip-filename="compose.yaml" }
+name: freshrss
+
+services:
+  freshrss:
+    image: ghcr.io/daemonless/freshrss:latest
+    container_name: freshrss
+    restart: unless-stopped
+
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - FRESHRSS_DB_TYPE=${FRESHRSS_DB_TYPE:-}
+      - FRESHRSS_DB_HOST=${FRESHRSS_DB_HOST:-}
+      - FRESHRSS_DB_USER=${FRESHRSS_DB_USER:-}
+      - FRESHRSS_DB_PASS=${FRESHRSS_DB_PASS:-}
+      - FRESHRSS_DB_NAME=${FRESHRSS_DB_NAME:-}
+
+    volumes:
+      - /path/to/containers/freshrss:/config
+
+    ports:
+      - "8080:8080"
+```
+
+Then run `podman-compose up -d`.
 
 ### AppJail Director
+
+#### SQLite (default)
+
 **.env**:
 
 ```
@@ -87,6 +266,11 @@ DIRECTOR_PROJECT=freshrss
 PUID=1000
 PGID=1000
 TZ=UTC
+FRESHRSS_DB_TYPE=sqlite
+FRESHRSS_DB_HOST=
+FRESHRSS_DB_USER=
+FRESHRSS_DB_PASS=<FRESHRSS_DB_PASS>
+FRESHRSS_DB_NAME=
 ```
 
 **appjail-director.yml**:
@@ -109,6 +293,11 @@ services:
         - PUID: !ENV '${PUID}'
         - PGID: !ENV '${PGID}'
         - TZ: !ENV '${TZ}'
+        - FRESHRSS_DB_TYPE: !ENV '${FRESHRSS_DB_TYPE}'
+        - FRESHRSS_DB_HOST: !ENV '${FRESHRSS_DB_HOST}'
+        - FRESHRSS_DB_USER: !ENV '${FRESHRSS_DB_USER}'
+        - FRESHRSS_DB_PASS: !ENV '${FRESHRSS_DB_PASS}'
+        - FRESHRSS_DB_NAME: !ENV '${FRESHRSS_DB_NAME}'
     volumes:
       - freshrss: /config
 volumes:
@@ -130,11 +319,248 @@ OPTION from=ghcr.io/daemonless/freshrss:${tag}
 
 Save the files above, then run `appjail-director up`.
 
+#### PostgreSQL
 
-> [!WARNING]
-> Exposing ports in AppJail means that your service can be reached from remote hosts. If that is not your intention, do not expose the ports and communicate with the service using the jail's IPv4 address or hostname assigned by the virtual network.
->
-> To avoid exposing ports, just remove the `expose` option in your `appjail-director.yml` or from your command-line arguments.
+**.env**:
+
+```
+# .env
+
+DIRECTOR_PROJECT=freshrss
+PUID=1000
+PGID=1000
+TZ=UTC
+FRESHRSS_DB_TYPE=pgsql
+FRESHRSS_DB_HOST=freshrss_postgres
+FRESHRSS_DB_USER=freshrss
+FRESHRSS_DB_PASS=
+FRESHRSS_DB_NAME=freshrss
+DATABASE_LOCATION=/containers/freshrss/postgres
+```
+
+**appjail-director.yml**:
+
+```yaml
+# appjail-director.yml
+
+options:
+  - virtualnet: ':<random> default'
+  - nat:
+services:
+  freshrss:
+    name: freshrss
+    options:
+      - container: 'args:--pull'
+      - expose: '8080:8080 proto:tcp'
+    oci:
+      user: root
+      environment:
+        - PUID: !ENV '${PUID}'
+        - PGID: !ENV '${PGID}'
+        - TZ: !ENV '${TZ}'
+        - FRESHRSS_DB_TYPE: !ENV '${FRESHRSS_DB_TYPE}'
+        - FRESHRSS_DB_HOST: !ENV '${FRESHRSS_DB_HOST}'
+        - FRESHRSS_DB_USER: !ENV '${FRESHRSS_DB_USER}'
+        - FRESHRSS_DB_PASS: !ENV '${FRESHRSS_DB_PASS}'
+        - FRESHRSS_DB_NAME: !ENV '${FRESHRSS_DB_NAME}'
+    volumes:
+      - freshrss: /config
+  postgres:
+    name: freshrss_postgres
+    priority: 10
+    options:
+      - from: ghcr.io/daemonless/postgres:17
+      - template: !ENV '${PWD}/postgres-template.conf'
+    oci:
+      environment:
+        - POSTGRES_USER: !ENV '${FRESHRSS_DB_USER}'
+        - POSTGRES_PASSWORD: !ENV '${FRESHRSS_DB_PASS}'
+        - POSTGRES_DB: !ENV '${FRESHRSS_DB_NAME}'
+    volumes:
+      - database: /var/lib/postgresql/data
+volumes:
+  freshrss:
+    device: '/containers/freshrss'
+  database:
+    device: !ENV '${DATABASE_LOCATION}'
+```
+
+**Makejail**:
+
+```
+# Makejail
+
+ARG tag=latest
+
+OPTION container=boot
+OPTION overwrite=force
+OPTION from=ghcr.io/daemonless/freshrss:${tag}
+```
+
+**postgres-template.conf**:
+
+```
+# The jail PostgreSQL runs in: SysV shared memory, which a jail does not
+# get by default. ip4/ip6 are set here because the director's ip4_inherit
+# option is a no-op in AppJail 5.5.0.
+
+exec.start: "/bin/sh /etc/rc"
+exec.stop: "/bin/sh /etc/rc.shutdown jail"
+sysvmsg: new
+sysvsem: new
+sysvshm: new
+mount.devfs
+persist
+ip4: inherit
+ip6: inherit
+```
+
+Save the files above, then run `appjail-director up`.
+
+#### MariaDB
+
+**.env**:
+
+```
+# .env
+
+DIRECTOR_PROJECT=freshrss
+PUID=1000
+PGID=1000
+TZ=UTC
+FRESHRSS_DB_TYPE=mysql
+FRESHRSS_DB_HOST=freshrss_mariadb
+FRESHRSS_DB_USER=freshrss
+FRESHRSS_DB_PASS=
+FRESHRSS_DB_NAME=freshrss
+DATABASE_LOCATION=/containers/freshrss/mariadb
+```
+
+**appjail-director.yml**:
+
+```yaml
+# appjail-director.yml
+
+options:
+  - virtualnet: ':<random> default'
+  - nat:
+services:
+  freshrss:
+    name: freshrss
+    options:
+      - container: 'args:--pull'
+      - expose: '8080:8080 proto:tcp'
+    oci:
+      user: root
+      environment:
+        - PUID: !ENV '${PUID}'
+        - PGID: !ENV '${PGID}'
+        - TZ: !ENV '${TZ}'
+        - FRESHRSS_DB_TYPE: !ENV '${FRESHRSS_DB_TYPE}'
+        - FRESHRSS_DB_HOST: !ENV '${FRESHRSS_DB_HOST}'
+        - FRESHRSS_DB_USER: !ENV '${FRESHRSS_DB_USER}'
+        - FRESHRSS_DB_PASS: !ENV '${FRESHRSS_DB_PASS}'
+        - FRESHRSS_DB_NAME: !ENV '${FRESHRSS_DB_NAME}'
+    volumes:
+      - freshrss: /config
+  mariadb:
+    name: freshrss_mariadb
+    priority: 10
+    options:
+      - from: ghcr.io/daemonless/mariadb:11.4
+      - template: !ENV '${PWD}/template.conf'
+    oci:
+      environment:
+        - MYSQL_USER: !ENV '${FRESHRSS_DB_USER}'
+        - MYSQL_PASSWORD: !ENV '${FRESHRSS_DB_PASS}'
+        - MYSQL_DATABASE: !ENV '${FRESHRSS_DB_NAME}'
+        - MYSQL_ROOT_PASSWORD: !ENV '${FRESHRSS_DB_PASS}'
+    volumes:
+      - database: /config
+volumes:
+  freshrss:
+    device: '/containers/freshrss'
+  database:
+    device: !ENV '${DATABASE_LOCATION}'
+```
+
+**Makejail**:
+
+```
+# Makejail
+
+ARG tag=latest
+
+OPTION container=boot
+OPTION overwrite=force
+OPTION from=ghcr.io/daemonless/freshrss:${tag}
+```
+
+Save the files above, then run `appjail-director up`.
+
+#### Your own
+
+**.env**:
+
+```
+# .env
+
+DIRECTOR_PROJECT=freshrss
+PUID=1000
+PGID=1000
+TZ=UTC
+FRESHRSS_DB_TYPE=
+FRESHRSS_DB_HOST=
+FRESHRSS_DB_USER=
+FRESHRSS_DB_PASS=
+FRESHRSS_DB_NAME=
+```
+
+**appjail-director.yml**:
+
+```yaml
+# appjail-director.yml
+
+options:
+  - virtualnet: ':<random> default'
+  - nat:
+services:
+  freshrss:
+    name: freshrss
+    options:
+      - container: 'args:--pull'
+      - expose: '8080:8080 proto:tcp'
+    oci:
+      user: root
+      environment:
+        - PUID: !ENV '${PUID}'
+        - PGID: !ENV '${PGID}'
+        - TZ: !ENV '${TZ}'
+        - FRESHRSS_DB_TYPE: !ENV '${FRESHRSS_DB_TYPE}'
+        - FRESHRSS_DB_HOST: !ENV '${FRESHRSS_DB_HOST}'
+        - FRESHRSS_DB_USER: !ENV '${FRESHRSS_DB_USER}'
+        - FRESHRSS_DB_PASS: !ENV '${FRESHRSS_DB_PASS}'
+        - FRESHRSS_DB_NAME: !ENV '${FRESHRSS_DB_NAME}'
+    volumes:
+      - freshrss: /config
+volumes:
+  freshrss:
+    device: '/containers/freshrss'
+```
+
+**Makejail**:
+
+```
+# Makejail
+
+ARG tag=latest
+
+OPTION container=boot
+OPTION overwrite=force
+OPTION from=ghcr.io/daemonless/freshrss:${tag}
+```
+
+Save the files above, then run `appjail-director up`.
 
 ### Fjord
 
@@ -143,28 +569,6 @@ Install and manage **FreshRSS** on FreeBSD with [fjord](https://fjord.daemonless
 ```bash
 fjord install freshrss
 ```
-
-### Bastille
-
-> [!WARNING]
-> Bastille's OCI support is **experimental**. It requires `buildah` and shares the host network stack (`inherit`). Mount volumes with `--volume HOST JAIL`; without it, image-declared volumes are stored under `${bastille_volumesdir}/${jail}`.
-
-```yaml
-services:
-  freshrss:
-    name: freshrss
-    image: "ghcr.io/daemonless/freshrss:latest"
-    network:
-      - mode: host
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=UTC
-    volumes:
-      - "/containers/freshrss:/config"
-```
-
-Save as `bastille-compose.yml`, then run `bastille up`.
 Open `http://<server>:8080` from another machine (the server's own browser can't use a published port).
 
 ## Parameters
@@ -176,8 +580,14 @@ Open `http://<server>:8080` from another machine (the server's own browser can't
 | `PUID` | `1000` | User ID for the application process |
 | `PGID` | `1000` | Group ID for the application process |
 | `TZ` | `UTC` | Timezone for the container and PHP date.timezone |
+| `FRESHRSS_DB_TYPE` | `` | sqlite, pgsql or mysql; set by the Database choice |
+| `FRESHRSS_DB_HOST` | `` | Database host, optionally host:port (Database choice) |
+| `FRESHRSS_DB_USER` | `` | Database user (Database choice) |
+| `FRESHRSS_DB_PASS` | `<FRESHRSS_DB_PASS>` | Database password (Database choice) |
+| `FRESHRSS_DB_NAME` | `` | Database name (Database choice) |
 | `ACTUALIZE_INTERVAL` | `` | Background feed refresh interval in seconds (default 1200 / 20 minutes; set to 0 to disable) |
 | `TRUSTED_PROXY` | `` | Space-separated trusted reverse proxy IPs or CIDRs for X-Forwarded-* headers |
+| `FRESHRSS_DEFAULT_FEED` | `` | Feed URL seeded in /config/data/opml.xml on first start (default https://bsdfeed.seuros.net/atom.xml; set empty to disable) |
 | `FRESHRSS_INSTALL` | `` | Optional arguments passed to cli/do-install.php for headless first-time setup |
 | `FRESHRSS_USER` | `` | Optional arguments passed to cli/create-user.php for headless user creation |
 
