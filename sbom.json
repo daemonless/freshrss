@@ -1,11 +1,11 @@
 {
-  "generated": "2026-12-14T14:14:39Z",
+  "generated": "2026-12-24T15:32:53Z",
   "image": "freshrss",
   "tags": {
     "latest": {
-      "app_version": "1.31.0",
+      "app_version": "1.31.1",
       "arch": "amd64",
-      "generated": "2026-12-14T14:13:18Z",
+      "generated": "2026-12-24T15:32:13Z",
       "packages": {
         "dotnet": [],
         "freebsd": [
@@ -410,147 +410,147 @@
               "PHP301"
             ],
             "name": "php85",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-ctype",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-curl",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-dom",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-fileinfo",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-filter",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-gmp",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-iconv",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-intl",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-mbstring",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-pdo",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-pdo_mysql",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-pdo_pgsql",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-pdo_sqlite",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-session",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-simplexml",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-xml",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-xmlreader",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-xmlwriter",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-zip",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
               "PHP301"
             ],
             "name": "php85-zlib",
-            "version": "8.5.13_1"
+            "version": "8.5.14"
           },
           {
             "licenses": [
