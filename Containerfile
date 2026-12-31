@@ -4,7 +4,7 @@
 # Source: Containerfile.j2
 # --------------------------------------------------------------------------
 
-ARG BASE_VERSION=15.1
+ARG BASE_VERSION=15
 ARG APP_VERSION=""
 
 FROM ghcr.io/daemonless/nginx-base:${BASE_VERSION}
@@ -50,10 +50,9 @@ RUN pkg-slim enable && \
 
 # Fetch FreshRSS release tarball
 RUN --mount=type=secret,id=github_token \
-    TOKEN=$(cat /run/secrets/github_token 2>/dev/null | tr -d '[:space:]' || true) && \
-    APP_VER="${APP_VERSION:-$(HTTP_AUTH="${TOKEN:+basic:*:x-access-token:$TOKEN}" fetch -qo - "${UPSTREAM_URL}" 2>/dev/null | jq -r "${UPSTREAM_JQ}")}" && \
+    APP_VER="${APP_VERSION:-$(daemonless fetch --jq "${UPSTREAM_JQ}" "${UPSTREAM_URL}")}" && \
     if [ -z "$APP_VER" ] || [ "$APP_VER" = "null" ]; then \
-        echo "ERROR: could not resolve FreshRSS version from API (github_token bytes: $(printf %s "$TOKEN" | wc -c | tr -d ' '))" >&2; exit 1; \
+        echo "ERROR: could not resolve FreshRSS version from API" >&2; exit 1; \
     fi && \
     echo "Installing FreshRSS ${APP_VER}" && \
     mkdir -p /app/freshrss && \
